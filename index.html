@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Subscribe to Unlock Video</title>
+    <title>Subscribe to Watch Video</title>
     <style>
         * {
             box-sizing: border-box;
@@ -24,21 +24,21 @@
             background: #1e293b;
             border: 1px solid #334155;
             border-radius: 16px;
-            padding: 32px 24px;
+            padding: 28px 22px;
             width: 100%;
-            max-width: 440px;
+            max-width: 560px;
             box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
             text-align: center;
         }
         h1 {
-            font-size: 24px;
+            font-size: 22px;
             margin-bottom: 8px;
             color: #ffffff;
         }
         p.subtitle {
             font-size: 14px;
             color: #94a3b8;
-            margin-bottom: 24px;
+            margin-bottom: 20px;
         }
         .form-group {
             text-align: left;
@@ -90,15 +90,6 @@
             color: white;
             margin-top: 14px;
         }
-        .btn-green:hover {
-            background: #059669;
-        }
-        .btn-locked {
-            background: #334155;
-            color: #94a3b8;
-            cursor: not-allowed;
-            margin-top: 14px;
-        }
         .result-box {
             margin-top: 20px;
             padding: 14px;
@@ -122,19 +113,64 @@
             background: #2563eb;
         }
         .status-text {
-            font-size: 13px;
+            font-size: 14px;
             color: #fbbf24;
-            margin-top: 12px;
-            min-height: 20px;
+            margin-top: 14px;
+            min-height: 22px;
+            font-weight: 500;
         }
         .hidden {
             display: none;
+        }
+
+        /* Video Container & Lock Overlay */
+        .video-wrapper {
+            position: relative;
+            width: 100%;
+            padding-bottom: 56.25%; /* 16:9 Aspect Ratio */
+            background: #0f172a;
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 18px;
+            border: 1px solid #334155;
+        }
+        .video-wrapper iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border: 0;
+        }
+        .lock-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 23, 42, 0.88);
+            backdrop-filter: blur(8px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 10;
+        }
+        .lock-icon {
+            font-size: 42px;
+            margin-bottom: 10px;
+        }
+        .lock-overlay p {
+            font-size: 14px;
+            color: #e2e8f0;
+            max-width: 300px;
         }
     </style>
 </head>
 <body>
 
-    <!-- GENERATOR VIEW (Jab aap link banayenge) -->
+    <!-- GENERATOR VIEW -->
     <div class="card" id="generatorView">
         <h1>Sub4Unlock Link Maker</h1>
         <p class="subtitle">Apna Channel aur Video link daal kar locked link banayein</p>
@@ -158,20 +194,25 @@
         </div>
     </div>
 
-    <!-- UNLOCK VIEW (Jab aapka dost link kholega) -->
+    <!-- UNLOCK & PLAYER VIEW -->
     <div class="card hidden" id="unlockView">
-        <h1>Video Locked 🔒</h1>
-        <p class="subtitle">Video dekhne ke liye pehle niche diye gaye button par click karke channel subscribe karein.</p>
+        <h1 id="pageTitle">Video Locked 🔒</h1>
+        <p class="subtitle" id="pageSubtitle">Video play karne ke liye pehle niche diye gaye button se channel subscribe karein.</p>
+
+        <!-- Embedded Video Player Box -->
+        <div class="video-wrapper">
+            <div class="lock-overlay" id="lockOverlay">
+                <div class="lock-icon">🔒</div>
+                <p>Yeh video lock hai. Subscribe karne ke baad yeh yahin play hogi.</p>
+            </div>
+            <div id="playerContainer"></div>
+        </div>
 
         <button class="btn btn-red" id="subBtn" onclick="handleSubscribe()">
-            Step 1: Subscribe Channel 🔔
+            Subscribe Channel to Play 🔔
         </button>
 
         <div class="status-text" id="statusText"></div>
-
-        <button class="btn btn-locked" id="unlockBtn" disabled>
-            Step 2: Watch Video 🔒
-        </button>
     </div>
 
     <script>
@@ -185,7 +226,13 @@
         let targetVideo = '';
         let isVerifying = false;
 
-        // Check karein ke link mein data hai ya nahi
+        // YouTube URL se Video ID nikalne ka function
+        function extractVideoId(url) {
+            const regExp = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?|shorts)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/;
+            const match = url.match(regExp);
+            return (match && match[1]) ? match[1] : null;
+        }
+
         if (encodedData) {
             try {
                 const decoded = JSON.parse(atob(decodeURIComponent(encodedData)));
@@ -200,7 +247,6 @@
             }
         }
 
-        // Naya Locked Link Generate Karne Ka Function
         function generateLink() {
             let channel = document.getElementById('channelUrl').value.trim();
             const video = document.getElementById('videoUrl').value.trim();
@@ -210,7 +256,11 @@
                 return;
             }
 
-            // Channel link mein automatic subscribe popup parameter lagana
+            if (!extractVideoId(video)) {
+                alert("Sahi YouTube video link daalein!");
+                return;
+            }
+
             if (!channel.includes('sub_confirmation=1')) {
                 channel += (channel.includes('?') ? '&' : '?') + 'sub_confirmation=1';
             }
@@ -224,16 +274,14 @@
             document.getElementById('resultBox').style.display = 'block';
         }
 
-        // Link Copy Karne Ka Function
         function copyLink() {
             const copyText = document.getElementById('generatedLink');
             copyText.select();
             copyText.setSelectionRange(0, 99999);
             navigator.clipboard.writeText(copyText.value);
-            alert("Link copy ho gaya! Ab apne dost ko bhejein.");
+            alert("Link copy ho gaya!");
         }
 
-        // Subscribe Click aur Timer Verification
         function handleSubscribe() {
             window.open(targetChannel, '_blank');
 
@@ -241,10 +289,9 @@
             isVerifying = true;
 
             const statusText = document.getElementById('statusText');
-            const unlockBtn = document.getElementById('unlockBtn');
             const subBtn = document.getElementById('subBtn');
 
-            subBtn.innerText = "Checking Subscription... ⏳";
+            subBtn.innerText = "Verifying Subscription... ⏳";
             let seconds = 7;
 
             statusText.innerText = `Subscribe karne ke baad wapas aayein... (${seconds}s)`;
@@ -252,22 +299,36 @@
             const timer = setInterval(() => {
                 seconds--;
                 if (seconds > 0) {
-                    statusText.innerText = `Verifying subscription... (${seconds}s)`;
+                    statusText.innerText = `Video unlock ho rahi hai... (${seconds}s)`;
                 } else {
                     clearInterval(timer);
-                    statusText.innerText = "Shukriya! Ab aap video dekh sakte hain.";
-                    statusText.style.color = "#10b981";
-                    subBtn.innerText = "Subscribed ✅";
-
-                    unlockBtn.disabled = false;
-                    unlockBtn.classList.remove('btn-locked');
-                    unlockBtn.classList.add('btn-green');
-                    unlockBtn.innerText = "Step 2: Watch Video Now ▶️";
-                    unlockBtn.onclick = () => {
-                        window.location.href = targetVideo;
-                    };
+                    unlockAndPlayVideo();
                 }
             }, 1000);
+        }
+
+        function unlockAndPlayVideo() {
+            const videoId = extractVideoId(targetVideo);
+            const lockOverlay = document.getElementById('lockOverlay');
+            const playerContainer = document.getElementById('playerContainer');
+            const statusText = document.getElementById('statusText');
+            const subBtn = document.getElementById('subBtn');
+
+            // Lock hatayein aur video autoplay karein
+            lockOverlay.style.display = 'none';
+            document.getElementById('pageTitle').innerText = "Enjoy Your Video ▶️";
+            document.getElementById('pageSubtitle').innerText = "Subscribe karne ka shukriya!";
+
+            subBtn.classList.remove('btn-red');
+            subBtn.classList.add('btn-green');
+            subBtn.innerText = "Subscribed ✅";
+            statusText.innerText = "";
+
+            if (videoId) {
+                playerContainer.innerHTML = `<iframe src="https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
+            } else {
+                window.location.href = targetVideo;
+            }
         }
     </script>
 </body>
